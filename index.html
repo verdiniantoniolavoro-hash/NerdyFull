@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizer Vocale</title>
+    <!-- Tailwind CSS per uno stile moderno e responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FullCalendar CSS -->
+    <link href='https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/5.10.1/main.min.css' rel='stylesheet' />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .fc-toolbar-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .fc-button {
+            background-color: #4f46e5;
+            border-color: #4f46e5;
+        }
+        .fc-button:hover {
+            background-color: #4338ca !important;
+        }
+        .list-item {
+            position: relative;
+        }
+        .delete-btn {
+            background-color: transparent;
+            color: #ef4444;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2rem;
+            line-height: 1;
+            padding: 0;
+            margin-left: 1rem;
+            transition: color 0.2s ease-in-out;
+        }
+        .delete-btn:hover {
+            color: #b91c1c;
+        }
+        /* Stili per la presentazione modale */
+        .presentation-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        .presentation-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            max-width: 600px;
+            text-align: center;
+            position: relative;
+        }
+        .close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: #6b7280;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center p-4 min-h-screen">
+
+    <!-- Modal per la presentazione di Nerdy -->
+    <div id="nerdy-presentation-modal" class="presentation-modal hidden">
+        <div class="presentation-content">
+            <button class="close-btn" onclick="closePresentation()">&times;</button>
+            <h2 class="text-3xl font-extrabold text-indigo-700 mb-4">Ciao! Sono Nerdy</h2>
+            <p class="text-lg text-gray-700 mb-4">Sono il tuo assistente virtuale, pronto a mettere ordine nella tua vita. Puoi parlarmi liberamente e sarò felice di aiutarti!</p>
+            <p class="text-gray-500 italic">Per iniziare, prova a dire "Nerdy" e poi il tuo comando, ad esempio: "Nerdy, aggiungi appuntamento per domani".</p>
+            <button class="mt-6 bg-indigo-600 text-white font-bold py-2 px-6 rounded-full shadow-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-105" onclick="closePresentation()">Ho capito!</button>
+        </div>
+    </div>
+
+    <div class="container bg-white rounded-3xl shadow-2xl p-8 lg:p-12 mb-8 w-full">
+        <h1 class="text-4xl lg:text-5xl font-extrabold text-center mb-6 text-indigo-700">Organizer Vocale</h1>
+        <p class="text-center text-lg text-gray-600 mb-8">La tua segretaria virtuale personale, attivata dalla tua voce.</p>
+
+        <!-- Sezione per l'interazione vocale e il feedback -->
+        <div class="flex flex-col items-center justify-center mb-8">
+            <button id="startListeningBtn" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-full shadow-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-indigo-500 focus:ring-opacity-50">
+                <span id="listeningStatus">Attiva Assistente Vocale</span>
+            </button>
+            <div id="speechText" class="mt-4 text-center text-gray-500 font-medium italic"></div>
+            <button id="showPresentationBtn" class="mt-4 text-sm text-indigo-500 hover:text-indigo-700 transition-colors">
+                Scopri Nerdy
+            </button>
+        </div>
+        
+        <!-- Sezione per i dati e il calendario -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Lista degli elementi gestiti -->
+            <div class="bg-gray-50 p-6 rounded-2xl shadow-inner">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Le Tue Attività</h2>
+                
+                <div class="mb-4">
+                    <h3 class="text-xl font-semibold mb-2 text-gray-700">Appuntamenti</h3>
+                    <ul id="appointmentList" class="space-y-2 text-gray-800"></ul>
+                </div>
+
+                <div class="mb-4">
+                    <h3 class="text-xl font-semibold mb-2 text-gray-700">Scadenze</h3>
+                    <ul id="deadlineList" class="space-y-2 text-gray-800"></ul>
+                </div>
+
+                <div class="mb-4">
+                    <h3 class="text-xl font-semibold mb-2 text-gray-700">Impegni</h3>
+                    <ul id="taskList" class="space-y-2 text-gray-800"></ul>
+                </div>
+
+                <div class="mb-4">
+                    <h3 class="text-xl font-semibold mb-2 text-gray-700">Note</h3>
+                    <ul id="noteList" class="space-y-2 text-gray-800"></ul>
+                </div>
+
+                <div>
+                    <h3 class="text-xl font-semibold mb-2 text-gray-700">Lista della Spesa</h3>
+                    <ul id="shoppingList" class="space-y-2 text-gray-800"></ul>
+                </div>
+            </div>
+            
+            <!-- Calendario -->
+            <div class="bg-gray-50 p-6 rounded-2xl shadow-inner">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Il Tuo Calendario</h2>
+                <div id='calendar' class="bg-white rounded-lg p-4 shadow-lg"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script JavaScript per le librerie di FullCalendar. Gli script vengono caricati e analizzati prima del codice principale. -->
+    <script src='https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/5.10.1/main.min.js'></script>
+    <script src='https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/5.10.1/locales/it.min.js'></script>
+
+    <!-- Script JavaScript per la logica dell'applicazione -->
+    <script>
+        // Funzione per chiudere la presentazione
+        function closePresentation() {
+            document.getElementById('nerdy-presentation-modal').classList.add('hidden');
+        }
+
+        // Logica principale dell'applicazione
+        document.addEventListener('DOMContentLoaded', () => {
+            // Strutture dati per memorizzare gli elementi
+            let state = {
+                tasks: [],
+                appointments: [],
+                deadlines: [],
+                notes: [],
+                shoppingList: []
+            };
+
+            // Riferimenti agli elementi del DOM
+            const speechTextEl = document.getElementById('speechText');
+            const startListeningBtn = document.getElementById('startListeningBtn');
+            const listeningStatusEl = document.getElementById('listeningStatus');
+            const showPresentationBtn = document.getElementById('showPresentationBtn');
+
+            // Riferimenti alle liste nel DOM
+            const taskListEl = document.getElementById('taskList');
+            const appointmentListEl = document.getElementById('appointmentList');
+            const deadlineListEl = document.getElementById('deadlineList');
+            const noteListEl = document.getElementById('noteList');
+            const shoppingListEl = document.getElementById('shoppingList');
+            
+            // Inizializzazione del calendario
+            const calendarEl = document.getElementById('calendar');
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                locale: 'it',
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                },
+                events: []
+            });
+            calendar.render();
+
+            // Funzioni di utilità per la persistenza
+            function saveState() {
+                localStorage.setItem('organizerState', JSON.stringify(state));
+            }
+
+            function loadState() {
+                const savedState = localStorage.getItem('organizerState');
+                if (savedState) {
+                    state = JSON.parse(savedState);
+                }
+            }
+            
+            // Aggiorna l'interfaccia con i dati memorizzati
+            function renderState() {
+                // Funzione di rendering per le liste con pulsante di eliminazione
+                const renderList = (list, container, type) => {
+                    container.innerHTML = '';
+                    if (list.length === 0) {
+                        container.innerHTML = '<li class="text-gray-500 italic">Nessun elemento aggiunto.</li>';
+                    } else {
+                        list.forEach((item, index) => {
+                            const li = document.createElement('li');
+                            const text = item.title || item.text || item;
+                            li.textContent = text;
+                            li.className = 'bg-white p-3 rounded-lg shadow-sm flex items-center justify-between list-item';
+
+                            // Aggiungi un pulsante di eliminazione
+                            const deleteBtn = document.createElement('button');
+                            deleteBtn.textContent = 'x';
+                            deleteBtn.className = 'delete-btn';
+                            deleteBtn.onclick = () => {
+                                // Trova e rimuovi l'elemento
+                                if (type === 'appointments') state.appointments.splice(index, 1);
+                                if (type === 'deadlines') state.deadlines.splice(index, 1);
+                                if (type === 'tasks') state.tasks.splice(index, 1);
+                                if (type === 'notes') state.notes.splice(index, 1);
+                                if (type === 'shoppingList') state.shoppingList.splice(index, 1);
+                                
+                                saveState();
+                                renderState();
+                                speak(`Ho eliminato "${text}"`);
+                            };
+
+                            li.appendChild(deleteBtn);
+                            container.appendChild(li);
+                        });
+                    }
+                };
+
+                // Aggiornamento di tutte le liste
+                renderList(state.appointments, appointmentListEl, 'appointments');
+                renderList(state.deadlines, deadlineListEl, 'deadlines');
+                renderList(state.tasks, taskListEl, 'tasks');
+                renderList(state.notes, noteListEl, 'notes');
+                renderList(state.shoppingList, shoppingListEl, 'shoppingList');
+
+                // Aggiornamento del calendario
+                calendar.removeAllEvents();
+                const calendarEvents = [];
+                state.appointments.forEach(appt => calendarEvents.push({
+                    title: appt.title,
+                    start: appt.date,
+                    color: '#4f46e5' // Colore blu scuro per gli appuntamenti
+                }));
+                state.deadlines.forEach(dl => calendarEvents.push({
+                    title: dl.title,
+                    start: dl.date,
+                    color: '#dc2626' // Colore rosso per le scadenze
+                }));
+                calendar.addEventSource(calendarEvents);
+            }
+
+            // Sintesi vocale (text-to-speech)
+            function speak(text) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'it-IT';
+                speechSynthesis.speak(utterance);
+            }
+
+            // Funzione principale per l'elaborazione del comando vocale
+            function processCommand(text) {
+                const lowerText = text.toLowerCase();
+                speechTextEl.textContent = `Comando ricevuto: "${text}"`;
+                speak('Ok, un attimo');
+
+                // Regex per estrarre data e ora (migliorata)
+                const dateRegex = /(?:il|per|di|dal|al)\s*(\d{1,2}\/\d{1,2}(?:\/\d{4})?|\d{1,2}\s*(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)|domani|dopodomani|oggi|prossima settimana|prossimo mese|prossimo anno)/;
+                const timeRegex = /(?:alle|alle ore)\s*(\d{1,2}(?::\d{2})?)/;
+                const dateMatch = lowerText.match(dateRegex);
+                const timeMatch = lowerText.match(timeRegex);
+
+                let foundDate = null;
+                const now = new Date();
+
+                if (dateMatch && dateMatch[1]) {
+                    const dateString = dateMatch[1];
+                    const monthMap = {
+                        'gennaio': 0, 'febbraio': 1, 'marzo': 2, 'aprile': 3, 'maggio': 4, 'giugno': 5,
+                        'luglio': 6, 'agosto': 7, 'settembre': 8, 'ottobre': 9, 'novembre': 10, 'dicembre': 11
+                    };
+                    const parts = dateString.split(/\s|\//);
+                    let year = now.getFullYear();
+
+                    if (dateString.includes('/')) {
+                        const day = parseInt(parts[0], 10);
+                        const month = parseInt(parts[1], 10) - 1;
+                        if (parts.length > 2 && parts[2].length === 4) year = parseInt(parts[2], 10);
+                        foundDate = new Date(year, month, day);
+                    } else if (parts.length === 2 && monthMap.hasOwnProperty(parts[1])) {
+                        const day = parseInt(parts[0], 10);
+                        const month = monthMap[parts[1]];
+                        foundDate = new Date(year, month, day);
+                    } else if (dateString.includes('domani')) {
+                        foundDate = new Date(now.setDate(now.getDate() + 1));
+                    } else if (dateString.includes('dopodomani')) {
+                        foundDate = new Date(now.setDate(now.getDate() + 2));
+                    } else if (dateString.includes('oggi')) {
+                        foundDate = now;
+                    }
+                }
+
+                if (timeMatch && timeMatch[1]) {
+                    const timeString = timeMatch[1];
+                    const [hour, minute] = timeString.split(':').map(Number);
+                    if (!foundDate) foundDate = new Date();
+                    foundDate.setHours(hour, minute || 0);
+                }
+                
+                // Funzione per eliminare un elemento
+                function findAndRemove(list, key, value) {
+                    const index = list.findIndex(item => (item[key] || item).toLowerCase().includes(value));
+                    if (index !== -1) {
+                        list.splice(index, 1);
+                        return true;
+                    }
+                    return false;
+                }
+
+                // Logica per aggiungere appuntamento
+                if (lowerText.includes('aggiungi appuntamento')) {
+                    const title = text.replace(/aggiungi appuntamento/i, '').replace(dateRegex, '').replace(timeRegex, '').trim();
+                    if (title && foundDate) {
+                        state.appointments.push({ title: title, date: foundDate.toISOString() });
+                        speak(`Ho aggiunto l'appuntamento: "${title}" per ${foundDate.toLocaleString('it-IT')}`);
+                    } else {
+                        speak('Mi dispiace, non ho capito i dettagli dell\'appuntamento. Prova a ripetere.');
+                    }
+                }
+                
+                // Logica per aggiungere scadenza
+                else if (lowerText.includes('aggiungi scadenza')) {
+                    const title = text.replace(/aggiungi scadenza/i, '').replace(dateRegex, '').replace(timeRegex, '').trim();
+                    if (title && foundDate) {
+                        state.deadlines.push({ title: title, date: foundDate.toISOString() });
+                        speak(`Ho aggiunto la scadenza: "${title}" per ${foundDate.toLocaleString('it-IT')}`);
+                    } else {
+                        speak('Mi dispiace, non ho capito la scadenza. Prova a ripetere.');
+                    }
+                }
+
+                // Logica per aggiungere impegno
+                else if (lowerText.includes('aggiungi impegno') || lowerText.includes('segna impegno')) {
+                    const title = text.replace(/aggiungi impegno|segna impegno/i, '').trim();
+                    if (title) {
+                        state.tasks.push({ text: title });
+                        speak(`Ho aggiunto l'impegno: "${title}"`);
+                    } else {
+                        speak('Mi dispiace, non ho capito l\'impegno. Prova a ripetere.');
+                    }
+                }
+
+                // Logica per lista della spesa
+                else if (lowerText.includes('aggiungi alla lista della spesa') || lowerText.includes('compra')) {
+                    const item = text.replace(/aggiungi alla lista della spesa|compra/i, '').trim();
+                    if (item) {
+                        state.shoppingList.push(item);
+                        speak(`Ho aggiunto "${item}" alla lista della spesa.`);
+                    } else {
+                        speak('Non ho capito cosa devo aggiungere alla lista.');
+                    }
+                }
+
+                // Logica per prendere una nota
+                else if (lowerText.includes('prendi nota') || lowerText.includes('scrivi')) {
+                    const noteContent = text.replace(/prendi nota|scrivi/i, '').trim();
+                    if (noteContent) {
+                        state.notes.push({ text: noteContent });
+                        speak('Nota salvata.');
+                    } else {
+                        speak('Non ho capito la nota da scrivere.');
+                    }
+                }
+                
+                // Logica per eliminare un elemento
+                else if (lowerText.includes('elimina')) {
+                    let deleted = false;
+                    const item = lowerText.replace('elimina', '').trim();
+                    
+                    if (item.includes('scadenza')) {
+                        const dlTitle = item.replace('scadenza', '').trim();
+                        deleted = findAndRemove(state.deadlines, 'title', dlTitle);
+                    } else if (item.includes('appuntamento')) {
+                        const apptTitle = item.replace('appuntamento', '').trim();
+                        deleted = findAndRemove(state.appointments, 'title', apptTitle);
+                    } else if (item.includes('impegno')) {
+                        const taskTitle = item.replace('impegno', '').trim();
+                        deleted = findAndRemove(state.tasks, 'text', taskTitle);
+                    } else if (item.includes('nota')) {
+                        const noteTitle = item.replace('nota', '').trim();
+                        deleted = findAndRemove(state.notes, 'text', noteTitle);
+                    } else if (item.includes('lista della spesa')) {
+                        const shoppingItem = item.replace('dalla lista della spesa', '').trim();
+                        const index = state.shoppingList.findIndex(i => i.toLowerCase().includes(shoppingItem));
+                        if (index !== -1) {
+                            state.shoppingList.splice(index, 1);
+                            deleted = true;
+                        }
+                    }
+
+                    if (deleted) {
+                        speak(`Ho eliminato "${item}"`);
+                    } else {
+                        speak(`Mi dispiace, non ho trovato l'elemento da eliminare.`);
+                    }
+                }
+                
+                // Aggiorna l'interfaccia e salva lo stato dopo l'elaborazione del comando
+                saveState();
+                renderState();
+            }
+
+            // Funzione per avviare il riconoscimento vocale
+            function startListening() {
+                // Controlla il supporto dell'API
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    speechTextEl.textContent = 'Il tuo browser non supporta il riconoscimento vocale. Usa Chrome o Firefox.';
+                    return;
+                }
+
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'it-IT';
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+
+                let isWakeWordDetected = false;
+                let finalTranscript = '';
+                
+                // Aggiorna lo stato dell'UI
+                listeningStatusEl.textContent = `In attesa di "Nerdy"...`;
+                startListeningBtn.disabled = true;
+
+                recognition.onresult = (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    finalTranscript += transcript + ' ';
+
+                    if (!isWakeWordDetected) {
+                        // Cerca la parola chiave "Nerdy"
+                        if (finalTranscript.toLowerCase().includes('nerdy')) {
+                            isWakeWordDetected = true;
+                            // Aggiorna lo stato per indicare che è in ascolto per il comando completo
+                            listeningStatusEl.textContent = 'In ascolto del comando...';
+                            speak('Sono qui, dimmi pure.');
+                            // Ripulisce il buffer per il comando effettivo
+                            finalTranscript = ''; 
+                            // Riavvia l'ascolto per catturare il comando completo
+                            recognition.stop();
+                            setTimeout(() => recognition.start(), 100);
+                        } else {
+                            // Se la parola chiave non è stata trovata, riavvia l'ascolto
+                            finalTranscript = '';
+                            recognition.stop();
+                            setTimeout(() => recognition.start(), 100);
+                        }
+                    } else {
+                        // Se la parola chiave è stata rilevata, elabora il comando completo
+                        processCommand(finalTranscript.trim());
+                        recognition.stop();
+                    }
+                };
+
+                recognition.onerror = (event) => {
+                    console.error('Errore di riconoscimento vocale:', event.error);
+                    speechTextEl.textContent = `Errore: ${event.error}`;
+                    listeningStatusEl.textContent = 'Attiva Assistente Vocale';
+                    startListeningBtn.disabled = false;
+                    speak('Mi dispiace, c\'è stato un errore.');
+                };
+
+                recognition.onend = () => {
+                    listeningStatusEl.textContent = 'Attiva Assistente Vocale';
+                    startListeningBtn.disabled = false;
+                };
+
+                recognition.start();
+                speak('In attesa della parola di attivazione.');
+            }
+
+            // Gestione dell'evento al click sul pulsante
+            startListeningBtn.addEventListener('click', startListening);
+            showPresentationBtn.addEventListener('click', () => {
+                document.getElementById('nerdy-presentation-modal').classList.remove('hidden');
+            });
+
+            // Chiamata iniziale per caricare lo stato e renderizzare l'interfaccia
+            loadState();
+            renderState();
+
+            // Mostra la presentazione per 10 secondi la prima volta
+            const hasSeenPresentation = localStorage.getItem('nerdyPresentationSeen');
+            if (!hasSeenPresentation) {
+                document.getElementById('nerdy-presentation-modal').classList.remove('hidden');
+                setTimeout(() => {
+                    closePresentation();
+                }, 10000); // 10 secondi
+                localStorage.setItem('nerdyPresentationSeen', 'true');
+            }
+
+        });
+    </script>
+</body>
+</html>
